@@ -2,6 +2,8 @@
 
 Streamlit multi-page application for the Civil Engineering department at the International Hellenic University (IHU). Manages course syllabi, course registries (μητρώα), exam scheduling, and weekly timetables.
 
+Open issues: @OPENISSUES.md
+
 ## Running the app
 
 ```bash

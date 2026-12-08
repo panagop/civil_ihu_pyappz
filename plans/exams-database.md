@@ -216,3 +216,46 @@ retired.
 - **Editing for `coordinator_emails`**, the same role as the timetable.
 - Implement steps 1–2 first, on a branch; editing after the data are seen to
   read correctly on Railway.
+
+## Session 2026-12-08
+
+How the January 2027 draft was made, so the next session can repeat or adjust
+it without re-deriving anything.
+
+**Source data**
+- Base: `exams-2026-01.xlsm`; every date shifted by +364 days (same weekday
+  and slot), giving 18/1–10/2/2027.
+- Winter courses: instructors from the 2026-27 winter timetable (page 8, read
+  from the public «Πίνακας» tab; the term is open). Changes: ΓΕΝ002 Σταυρίδης,
+  ΓΕΝ007 «Παπαϊωάννου, Βοζίκης», ΔΟΜ014 and ΔΟΜ021 Μπακάλης, ΔΟΜ020 Μελίδης,
+  ΣΥΓ018/ΣΥΓ019 Καραγιάννης, ΥΔΡ015 Τσιαράπας.
+- Spring courses (εξ. 2, 4, 6, 8): instructors from `exams-2026-09.xlsm`.
+- New 2025-programme εξ. 3: ΔΟΜ038 (Δροσόπουλος) in ΔΟΜ006's slot, Mon 18/1
+  09:00; ΥΔΡ018 (Τσιαράπας) in ΥΔΡ001's, Thu 28/1 18:00.
+- Removed (not taught in winter 2026-27): ΔΟΜ006, ΔΟΜ008, ΥΔΡ001, ΥΔΡ003,
+  ΓΕΩ007, ΣΥΓ008, ΥΔΡ006.
+- Kept although not in the winter timetable: ΓΕΩ001 (not taught this year,
+  examined by a committee; Κοκκαλά for now), Fri 5/2 09:00.
+- ΥΔΡ015 had no 2026 date: Fri 5/2 15:00 (no Γ/Υ exam of εξ. 9 on 4/2 or
+  8/2; Τσιαράπας also has ΥΔΡ009 at 12:00 that day).
+- ΤΕΙ rows whose ΔΙΠΑΕ course was removed keep their own values: 303
+  Υδραυλική (Thu 28/1 09:00) and ΥΠ704 (Thu 28/1 18:00), both Μιχαηλίδης for
+  now. 203 Γεωλογία follows ΓΕΩ001 again.
+- Κολιόπουλος is on leave but continues; kept on ΔΟΜ012 / ΔΟΜ015, to be
+  changed in the final version if needed.
+
+**Checks** (instructor clash, same εξάμηνο on one day, κατευθύνσεις): none.
+14 same-εξάμηνο pairs on consecutive days, identical to January 2026.
+
+**Scripts:**
+`files/exams/input/_build_2027_01.py` (copied into the repo) copies the 2026-01 workbook and applies the above;
+`check.py` is the conflict check, now `exams.data.conflicts`. The workbook was
+then opened and saved in Excel so the formulas carry values.
+
+**Database** (deployed 2026-12-08, commit 839c25c): page 9 `/exams_db`;
+the seed loaded 01/2027 (ΔΙΠΑΕ 96, ΤΕΙ 44) and added «Επιτροπή» and
+Ζαχαράκη to `timetable_staff` (category ΑΛΛΟ — Ζαχαράκη's category to fix
+on page 8).
+
+**Waiting for** the discussion with colleagues; then either edit the xlsm
+(page 3) or build step 3 and edit in the database — see OPENISSUES.md.
