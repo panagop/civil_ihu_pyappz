@@ -62,6 +62,12 @@ PAGES = [
         title="Πρόγραμμα Εξετάσεων",
         icon="⛱",
     ),
+    # The database version, on trial beside page 3 (plans/exams-database.md).
+    st.Page(
+        "app_pages/9_🗓_exams_db.py",
+        title="Πρόγραμμα Εξετάσεων (βάση)",
+        icon="🗓",
+    ),
     st.Page(
         "app_pages/8_📅_weekly_timetable.py",
         title="Εβδομαδιαίο Πρόγραμμα",

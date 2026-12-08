@@ -3,7 +3,7 @@
 It also installs every feature's schema (:func:`get_engine`) and seeds the
 historical data (:func:`bootstrap`); the tables themselves belong to the
 feature packages — :mod:`mitroa.data`, :mod:`perigrammata.data`,
-:mod:`eudoxus.data`, :mod:`timetable.data`.
+:mod:`eudoxus.data`, :mod:`timetable.data`, :mod:`exams.data`.
 
 The database lives on Railway and is reachable **only from inside Railway**
 (no public TCP proxy — see CLAUDE.md, "Database"). Locally and on Streamlit
@@ -51,13 +51,15 @@ def get_engine() -> Engine | None:
         # Imported here, not at module level: every feature module imports this
         # one for the engine, so a top-level import would be circular.
         from eudoxus.data import SCHEMA_SQL as EUDOXUS_SCHEMA_SQL
+        from exams.data import SCHEMA_SQL as EXAMS_SCHEMA_SQL
         from mitroa import data as mitroa
         from perigrammata.data import SCHEMA_SQL as PERIGRAMMATA_SCHEMA_SQL
         from timetable.data import SCHEMA_SQL as TIMETABLE_SCHEMA_SQL
 
         # The order is load-bearing. The μητρώα rename must run before its
         # CREATE TABLE IF NOT EXISTS, or those would create three empty tables
-        # under the new names; the timetable references perigrammata_courses.
+        # under the new names; the timetable references perigrammata_courses,
+        # and the exams reference timetable_staff.
         with engine.begin() as conn:
             dropped = mitroa._drop_committed_backup_copies(conn)
             renamed = mitroa._rename_legacy_tables(conn)
@@ -66,6 +68,7 @@ def get_engine() -> Engine | None:
             conn.execute(text(PERIGRAMMATA_SCHEMA_SQL))
             conn.execute(text(EUDOXUS_SCHEMA_SQL))
             conn.execute(text(TIMETABLE_SCHEMA_SQL))
+            conn.execute(text(EXAMS_SCHEMA_SQL))
         if dropped:
             print(
                 "[db.get_engine] Διαγράφηκαν αντίγραφα ασφαλείας που υπάρχουν "
@@ -101,6 +104,7 @@ def bootstrap() -> str:
         return "Χωρίς βάση δεδομένων (δεν έχει οριστεί DATABASE_URL)."
     try:
         from eudoxus.seed import seed_eudoxus
+        from exams.seed import seed_exams
         from mitroa.seed import seed_historical_years
         from perigrammata.seed import seed_perigrammata
         from timetable.seed import seed_timetable
@@ -110,6 +114,8 @@ def bootstrap() -> str:
         status = f"{status} · {seed_eudoxus(engine)}"
         # After the περιγράμματα: the timetable resolves its course codes there.
         status = f"{status} · {seed_timetable(engine)}"
+        # After the timetable: the exams link to its staff.
+        status = f"{status} · {seed_exams(engine)}"
         # Report the tables too: without SSH into the container, and with no
         # public proxy to the database, the log line is the only way to confirm
         # a schema change actually landed.

@@ -56,7 +56,7 @@ def create_weekly_calendar_document(
         day_names_map = {0: 'Δευ', 1: 'Τρί', 2: 'Τετ', 3: 'Πέμ', 4: 'Παρ', 5: 'Σάβ', 6: 'Κυρ'}
         for day_idx, day in enumerate(days):
             cell = table.rows[0].cells[day_idx + 1]
-            day_num = pd.to_datetime(day).dayofweek
+            day_num = pd.to_datetime(day).day_of_week
             day_name = day_names_map.get(day_num, '')
             cell.text = f'{day_name} {day.strftime("%d/%m")}'
             for paragraph in cell.paragraphs:

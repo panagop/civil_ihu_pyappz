@@ -37,7 +37,10 @@ civil_ihu_pyappz/
 │   ├── timetable/                    # Εβδομαδιαίο πρόγραμμα (page 8)
 │   │   ├── data.py                   # Schema, terms, staff, rooms, classes, conflicts, εκδοχές (imported as tdb)
 │   │   └── seed.py                   # Loads files/timetables/{staff,rooms}.csv + 2025-2026.xlsm (once)
-│   ├── utils/                        # Workbook readers + Word export for pages 3, 4 and 8
+│   ├── exams/                        # Πρόγραμμα εξετάσεων από τη βάση (page 9)
+│   │   ├── data.py                   # Schema, periods, load_period, conflicts (imported as xdb)
+│   │   └── seed.py                   # Loads files/exams/exams-2027-01.xlsm (once)
+│   ├── utils/                        # Workbook readers, exam views + Word export for pages 3, 4, 8, 9
 │   ├── app_pages/                    # NOT "pages/" — see "Navigation" below
 │   │   ├── 0_home.py                 # Landing page + Microsoft login/logout UI
 │   │   ├── 1_📇_perigrammata (legacy).py  # Syllabi v1 (Google Sheets) — superseded by page 6
@@ -46,7 +49,8 @@ civil_ihu_pyappz/
 │   │   ├── 5_📊_mitroa_v2.py         # Registries v2 (5 tabs) — login gate ACTIVE
 │   │   ├── 6_📇_perigrammata_v2.py   # Syllabi v2 (Postgres, editable) — login gate ACTIVE
 │   │   ├── 7_📚_eudoxus.py           # Εύδοξος book lists (Postgres) — login gate ACTIVE
-│   │   └── 8_📅_weekly_timetable.py  # THE weekly timetable (Postgres) — public view, coordinator edits
+│   │   ├── 8_📅_weekly_timetable.py  # THE weekly timetable (Postgres) — public view, coordinator edits
+│   │   └── 9_🗓_exams_db.py           # Exam schedule from Postgres — on trial beside page 3, view only
 │   └── .streamlit/
 │       ├── config.toml               # Theme — IS committed (see "Branding and theme")
 │       └── secrets.toml              # Google Sheets IDs + auth credentials (NOT in git — create locally)
@@ -286,8 +290,8 @@ in the same project, with a volume. **Deliberately has no public TCP proxy**:
 it is reachable only from inside Railway, over the private network. The app
 service reads it through `DATABASE_URL = ${{Postgres.DATABASE_URL}}`.
 
-It holds four unrelated groups of tables — `mitroa_*`, `perigrammata_*`,
-`eudoxus_*` and `timetable_*` — each described in its package's CLAUDE.md
+It holds five groups of tables — `mitroa_*`, `perigrammata_*`,
+`eudoxus_*`, `timetable_*` and `exams_*` — each described in its package's CLAUDE.md
 (see "Feature notes" below). All are installed and
 seeded from [streamlit/shared/database.py](streamlit/shared/database.py), which is the only place a
 connection is made.
@@ -332,6 +336,7 @@ only when files there are read:
 - περιγράμματα (page 6) — [streamlit/perigrammata/CLAUDE.md](streamlit/perigrammata/CLAUDE.md)
 - Εύδοξος (page 7) — [streamlit/eudoxus/CLAUDE.md](streamlit/eudoxus/CLAUDE.md)
 - εβδομαδιαίο πρόγραμμα (page 8) — [streamlit/timetable/CLAUDE.md](streamlit/timetable/CLAUDE.md)
+- πρόγραμμα εξετάσεων από τη βάση (page 9) — [streamlit/exams/CLAUDE.md](streamlit/exams/CLAUDE.md)
 
 Rules that cross features, repeated here so a session in another package sees them:
 
@@ -340,6 +345,9 @@ Rules that cross features, repeated here so a session in another package sees th
   there — it would fail on a fresh database.
 - The timetable seed must run **after** the περιγράμματα seed: class names are
   read from `perigrammata_courses` by code.
+- The exams schema and seed run **after** the timetable's: exam instructors and
+  invigilators are `timetable_staff` rows, and the exams seed adds the names
+  that list lacks.
 - `coordinator_emails` is one list: it decides μητρώα proposals and locks years
   (page 5) **and** edits the timetable (page 8).
 

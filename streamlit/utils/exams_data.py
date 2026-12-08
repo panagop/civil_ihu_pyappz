@@ -159,26 +159,38 @@ def load_data(
         st.error(f"❌ Σφάλμα κατά το άνοιγμα του αρχείου: {e}")
         st.stop()
 
-    required_cols = [
-        "course_id",
-        "course_name",
-        "semester",
-        "instructor",
-        "exam_date",
-        "start_time",
-        "room",
-        "notes",
-        "epitirites",
-    ]
-    missing = [c for c in required_cols if c not in df.columns]
+    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if missing:
         raise ValueError(f"Λείπουν οι στήλες: {missing}")
 
     if extra_column and extra_column not in df.columns:
         raise ValueError(f"Λείπει η στήλη '{extra_column}' στο sheet '{input_sheet}'")
 
-    keep_cols = required_cols + ([extra_column] if extra_column else [])
-    df = df[keep_cols]
+    return shape_exams(df, extra_column)
+
+
+REQUIRED_COLUMNS = [
+    "course_id",
+    "course_name",
+    "semester",
+    "instructor",
+    "exam_date",
+    "start_time",
+    "room",
+    "notes",
+    "epitirites",
+]
+
+
+def shape_exams(df: pd.DataFrame, extra_column: str | None = None) -> pd.DataFrame:
+    """The frame every view of the exam schedule works on.
+
+    Pure, and shared by both sources: the workbook (:func:`load_data`) and the
+    database (``exams.data.load_period``, which returns the workbook's column
+    names for exactly this reason). Drops the rows without an exam date.
+    """
+    keep_cols = REQUIRED_COLUMNS + ([extra_column] if extra_column else [])
+    df = df[keep_cols].copy()
 
     df["exam_date"] = pd.to_datetime(df["exam_date"]).dt.date
     df = df.dropna(subset=["exam_date"])
@@ -192,9 +204,11 @@ def load_data(
         5: 'Σάββατο',
         6: 'Κυριακή',
     }
-    df["day_of_week"] = pd.to_datetime(df["exam_date"]).dt.dayofweek.map(day_names_greek)
+    df["day_of_week"] = pd.to_datetime(df["exam_date"]).dt.day_of_week.map(day_names_greek)
 
     df["start_time"] = df["start_time"].astype(str)
+    # The views sort the instructors; a None among strings would raise there.
+    df["instructor"] = df["instructor"].fillna("")
 
     # room / course_id can mix numeric codes (e.g. 101) and strings (e.g. "ΔΟΜ704");
     # normalize to string so pyarrow doesn't infer int64 and fail on the strings.

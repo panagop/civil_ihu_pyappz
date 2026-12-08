@@ -302,6 +302,9 @@ def test_seed_makes_two_locked_terms(database):
 
 def test_seed_staff_and_rooms(database):
     staff = tdb.load_staff()
+    # bootstrap() also seeds the exams, which add the names staff.csv lacks
+    from_exams = staff["notes"].fillna("").str.startswith("Προστέθηκε από το πρόγραμμα εξετάσεων")
+    staff = staff[~from_exams]
     assert len(staff) == 34
     assert staff[staff["placeholder"]]["short_name"].tolist() == ["ΔΕΠ"]
     active = tdb.staff_for_term(2025, tdb.WINTER)
