@@ -310,6 +310,7 @@ def render_exam_views(
                     df_export,
                     period=period_selection,
                     include_epitirites=include_epitirites,
+                    academic_year=academic_year,
                 )
 
                 filename = f"Πρόγραμμα_Εξετάσεων_{program_selection}_{period_selection}_{academic_year}.docx"

@@ -13,8 +13,13 @@ def create_weekly_calendar_document(
     df: pd.DataFrame,
     period: str,
     include_epitirites: bool = True,
+    academic_year: str = "2025-2026",
+    subtitle: str | None = None,
 ) -> bytes:
-    """Δημιουργεί Word έγγραφο με εβδομαδιαίο πρόγραμμα εξετάσεων σε μορφή ημερολογίου."""
+    """Δημιουργεί Word έγγραφο με εβδομαδιαίο πρόγραμμα εξετάσεων σε μορφή ημερολογίου.
+
+    ``academic_year`` goes into the title (it was hard-coded «2025-2026»);
+    ``subtitle`` is an optional centred line under it, e.g. a draft notice."""
     doc = Document()
 
     section = doc.sections[0]
@@ -22,8 +27,14 @@ def create_weekly_calendar_document(
     section.page_width = Inches(11)
     section.page_height = Inches(8.5)
 
-    title = doc.add_heading(f'Πρόγραμμα Εξετάσεων {period} Εξάμηνο 2025-2026', 0)
+    title = doc.add_heading(f'Πρόγραμμα Εξετάσεων {period} Εξάμηνο {academic_year}', 0)
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    if subtitle:
+        note = doc.add_paragraph()
+        note.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = note.add_run(subtitle)
+        run.italic = True
+        run.font.size = Pt(11)
 
     weeks = sorted(df['week_number'].unique())
 
@@ -40,10 +51,14 @@ def create_weekly_calendar_document(
         week_start = days[0]
         week_end = days[-1]
 
-        doc.add_heading(
+        heading = doc.add_heading(
             f'Εβδομάδα {week_idx + 1} ({week_start.strftime("%d/%m/%Y")} - {week_end.strftime("%d/%m/%Y")})',
             level=1,
         )
+        # A new page per week via the heading, not a page-break paragraph after
+        # the table: a table that fills its page pushed that paragraph onto a
+        # page of its own, leaving a blank page between weeks.
+        heading.paragraph_format.page_break_before = week_idx > 0
 
         time_slots = ['9:00', '12:00', '15:00', '18:00']
         num_days = len(days)
@@ -155,9 +170,6 @@ def create_weekly_calendar_document(
             row.cells[0].width = Inches(0.6)
             for i in range(1, num_days + 1):
                 row.cells[i].width = Inches(2.0)
-
-        if week_idx < len(weeks) - 1:
-            doc.add_page_break()
 
     buffer = io.BytesIO()
     doc.save(buffer)
