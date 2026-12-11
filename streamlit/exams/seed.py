@@ -2,8 +2,9 @@
 
 ``WORKBOOKS`` is an explicit list, not the glob page 3 uses: drafts such as
 «exams-2026-09 - before edip.xlsm» sit in the same folder and must never be
-seeded, and a session already in the database is never re-read (the page
-owns it from then on). Only Ιανουάριος 2027 is loaded (decided 2026-12-08):
+seeded, and a session already in the database is re-read only when its
+``WORKBOOKS`` revision is raised *and* nobody has touched it in the database
+(see ``seed_exams``): once the page edits a period, the page owns it. Only Ιανουάριος 2027 is loaded (decided 2026-12-08):
 the database starts with the first session prepared in it; the older ones stay
 in their files, which page 3 keeps showing.
 
@@ -31,6 +32,7 @@ from sqlalchemy import Engine, text
 from timetable.data import STAFF_TABLE
 
 from exams.data import (
+    CHANGES_TABLE,
     DIPAE,
     ENTRIES_TABLE,
     ENTRY_INSTRUCTORS_TABLE,
@@ -46,8 +48,11 @@ from exams.data import (
 ROOT = Path(__file__).resolve().parents[2]
 EXAMS_DIR = ROOT / "files" / "exams"
 
-# (year, month) -> (workbook, status it is stored with)
-WORKBOOKS = {(2027, 1): (EXAMS_DIR / "exams-2027-01.xlsm", OPEN)}
+# (year, month) -> (workbook, status it is stored with, revision).
+# Raise the revision to replace a stored period with a new version of its
+# workbook. 2027-01 rev. 2 (2026-12-11): the CP-SAT schedule of
+# files/exams/input/_schedule_2027_01.py; rev. 1 is in "drafts for january".
+WORKBOOKS = {(2027, 1): (EXAMS_DIR / "exams-2027-01.xlsm", OPEN, 2)}
 
 # Spellings the workbooks use for a person the staff list names otherwise.
 NAME_ALIASES = {"Σαφούρη": "Σαφούρη Γ."}  # the drawing lab, ΔΟΜ007 (as in the timetable)
@@ -170,7 +175,12 @@ def _staff_ids(conn, names: set[str], file_name: str) -> tuple[dict[str, int], l
     return known, added
 
 
-def _insert_period(engine: Engine, year: int, month: int, path: Path, status: str) -> str:
+def _insert_period(
+    engine: Engine, year: int, month: int, path: Path, status: str, revision: int,
+    replace: int | None = None,
+) -> str:
+    """Store one workbook as a period; ``replace`` is a period id deleted first, in the
+    same transaction, so a failed reload leaves the old period in place."""
     sheets = read_workbook(path)
     names = {
         name
@@ -179,13 +189,16 @@ def _insert_period(engine: Engine, year: int, month: int, path: Path, status: st
         for name in row["instructors"] + row["invigilators"]
     }
     with engine.begin() as conn:
+        if replace is not None:
+            # entries, their people and the change log go with it (ON DELETE CASCADE)
+            conn.execute(text(f"DELETE FROM {PERIODS_TABLE} WHERE id = :id"), {"id": replace})
         staff, added = _staff_ids(conn, names, path.name)
         period_id = conn.execute(
             text(
-                f"INSERT INTO {PERIODS_TABLE} (year, month, status, created_by) "
-                "VALUES (:year, :month, :status, 'seed') RETURNING id"
+                f"INSERT INTO {PERIODS_TABLE} (year, month, status, created_by, seed_revision) "
+                "VALUES (:year, :month, :status, 'seed', :revision) RETURNING id"
             ),
-            {"year": year, "month": month, "status": status},
+            {"year": year, "month": month, "status": status, "revision": revision},
         ).scalar_one()
 
         by_name: dict[str, int] = {}
@@ -234,21 +247,53 @@ def _insert_period(engine: Engine, year: int, month: int, path: Path, status: st
                         )
     counts = ", ".join(f"{p} {len(sheets[p])}" for p in (DIPAE, TEI))
     note = f" (νέα ονόματα στο προσωπικό: {', '.join(added)})" if added else ""
-    return f"{month:02d}/{year}: {counts}{note}"
+    action = f" (αναθ. {revision}, αντικατέστησε την προηγούμενη)" if replace else ""
+    return f"{month:02d}/{year}{action}: {counts}{note}"
+
+
+def _untouched(conn, period_id: int) -> bool:
+    """Nothing in the period was written by anyone but the seed."""
+    changes = conn.execute(
+        text(f"SELECT count(*) FROM {CHANGES_TABLE} WHERE period_id = :id"), {"id": period_id}
+    ).scalar_one()
+    edited = conn.execute(
+        text(
+            f"SELECT count(*) FROM {ENTRIES_TABLE} WHERE period_id = :id "
+            "AND updated_by IS DISTINCT FROM 'seed'"
+        ),
+        {"id": period_id},
+    ).scalar_one()
+    return changes == 0 and edited == 0
 
 
 def seed_exams(engine: Engine) -> str:
-    """Load every workbook in ``WORKBOOKS`` whose session is not stored yet."""
+    """Load every workbook in ``WORKBOOKS`` whose session is not stored yet, and
+    reload one whose revision is newer than the stored copy — only while that
+    copy is ΑΝΟΙΧΤΗ and untouched. Otherwise the database keeps its version
+    and the log line says so."""
     with engine.connect() as conn:
         stored = {
-            (row[0], row[1])
-            for row in conn.execute(text(f"SELECT year, month FROM {PERIODS_TABLE}"))
+            (row.year, row.month): row
+            for row in conn.execute(
+                text(f"SELECT id, year, month, status, seed_revision FROM {PERIODS_TABLE}")
+            )
         }
-    loaded = [
-        _insert_period(engine, year, month, path, status)
-        for (year, month), (path, status) in sorted(WORKBOOKS.items())
-        if (year, month) not in stored and path.exists()
-    ]
-    if loaded:
-        return "Εξετάσεις: φορτώθηκαν " + "; ".join(loaded)
+        kept = []
+        todo = []
+        for (year, month), (path, status, revision) in sorted(WORKBOOKS.items()):
+            if not path.exists():
+                continue
+            row = stored.get((year, month))
+            if row is None:
+                todo.append((year, month, path, status, revision, None))
+            elif row.seed_revision < revision:
+                if row.status == OPEN and _untouched(conn, row.id):
+                    todo.append((year, month, path, status, revision, row.id))
+                else:
+                    kept.append(f"{month:02d}/{year} κρατήθηκε (έχει αλλαγές στη βάση)")
+    loaded = [_insert_period(engine, *args) for args in todo]
+    parts = loaded and ["φορτώθηκαν " + "; ".join(loaded)]
+    parts = (parts or []) + kept
+    if parts:
+        return "Εξετάσεις: " + "; ".join(parts)
     return f"Εξετάσεις: {len(stored)} εξεταστικές ήδη στη βάση"

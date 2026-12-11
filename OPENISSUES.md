@@ -4,10 +4,14 @@ Short list, loaded every session. Details behind the links; an entry is
 removed in the commit that settles it.
 
 - **2026-12-08 — Εξεταστική Ιανουαρίου 2027: pending after the talk with
-  colleagues.** Draft in `files/exams/exams-2027-01.xlsm` (18/1–10/2/2027) and
-  in the database (page 9, open). Temporary choices to confirm: ΓΕΩ001 under
-  Κοκκαλά (examined by a committee), ΤΕΙ 303 and ΥΠ704 under Μιχαηλίδης
-  (ΥΠ704 kept on 28/1, his third exam that day), Κολιόπουλος (on leave) kept
+  colleagues.** Version 2 (2026-12-11, CP-SAT from
+  `files/exams/input/restraints_2027-01.md`, 20 exams moved; v1 kept in
+  `files/exams/drafts for january/`) is in `files/exams/exams-2027-01.xlsm`
+  (18/1–10/2/2027) and in the database (page 9, open, seed revision 2). To
+  confirm: Αποστολάκη's ΓΕΩ013 + ΓΕΩ015 on one day (both 9th-sem. Γ, as the
+  restraints ask). Temporary choices: ΓΕΩ001 under
+  Κοκκαλά (examined by a committee), ΤΕΙ 303 and ΥΠ704 under Μιχαηλίδης,
+  Κολιόπουλος (on leave) kept
   on ΔΟΜ012/ΔΟΜ015, no invigilators yet, student counts still January 2026's.
   Page 3 already shows the draft publicly as the default period.
   [plans/exams-database.md](plans/exams-database.md#session-2026-12-08)

@@ -118,6 +118,10 @@ CREATE TABLE IF NOT EXISTS {CHANGES_TABLE} (
     author     TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Which revision of its workbook (exams.seed.WORKBOOKS) a period was loaded
+-- from; periods stored before the column existed were revision 1.
+ALTER TABLE {PERIODS_TABLE} ADD COLUMN IF NOT EXISTS seed_revision INTEGER NOT NULL DEFAULT 1;
 """
 
 

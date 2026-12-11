@@ -213,12 +213,53 @@ def test_followers_take_the_dipae_values(database):
         assert tei.loc["101", column] == dipae.loc["ΓΕΝ001", column]
 
 
-def test_no_conflicts_beyond_consecutive_days(database):
-    """2027-01 was built with no clash; only the accepted consecutive-day pairs remain."""
+def test_no_conflicts_beyond_the_accepted_ones(database):
+    """2027-01 rev. 2 (CP-SAT): 9 consecutive-day pairs, and one same-day pair the
+    restraints ask for — Αποστολάκη's two exams, both 9th-semester Γ electives."""
     period_id = xdb.stored_periods()[0]["id"]
     found = xdb.conflicts(xdb.load_period(period_id, xdb.DIPAE), xdb.load_course_types())
-    assert set(found["Είδος"]) <= {"Διαδοχικές μέρες"}
-    assert len(found) == 14
+    assert found["Είδος"].value_counts().to_dict() == {"Διαδοχικές μέρες": 9, "Ίδια μέρα": 1}
+    same_day = found[found["Είδος"] == "Ίδια μέρα"].iloc[0]
+    assert {same_day["Μάθημα Α"], same_day["Μάθημα Β"]} == {"ΓΕΩ013", "ΓΕΩ015"}
+
+
+def _set_revision(revision: int) -> None:
+    with db.get_engine().begin() as conn:
+        conn.execute(sa_text("UPDATE exams_periods SET seed_revision = :r"), {"r": revision})
+
+
+def test_newer_revision_replaces_an_untouched_period(database):
+    """How production moves from rev. 1 to rev. 2: the old copy is dropped and reloaded."""
+    old = xdb.stored_periods()[0]["id"]
+    _set_revision(1)
+    status = seed.seed_exams(db.get_engine())
+    assert "αντικατέστησε" in status, status
+    period = xdb.stored_periods()[0]
+    assert period["id"] != old
+    with db.get_engine().connect() as conn:
+        assert conn.execute(sa_text("SELECT seed_revision FROM exams_periods")).scalar_one() == 2
+    assert len(xdb.load_period(period["id"], xdb.DIPAE)) == 96
+
+
+def test_edited_period_is_never_replaced(database):
+    period_id = xdb.stored_periods()[0]["id"]
+    _set_revision(1)
+    engine = db.get_engine()
+    with engine.begin() as conn:
+        conn.execute(
+            sa_text(
+                "INSERT INTO exams_changes (period_id, action, author) "
+                "VALUES (:id, 'ΑΛΛΑΓΗ', 'someone@ihu.gr')"
+            ),
+            {"id": period_id},
+        )
+    try:
+        assert "κρατήθηκε" in seed.seed_exams(engine)
+        assert xdb.stored_periods()[0]["id"] == period_id
+    finally:
+        with engine.begin() as conn:
+            conn.execute(sa_text("DELETE FROM exams_changes WHERE period_id = :id"), {"id": period_id})
+        _set_revision(2)
 
 
 def test_page_renders(database):

@@ -44,6 +44,12 @@ Tables in [data.py](data.py): `exams_periods` · `exams_entries` ·
 it; older sessions stay in their files). Never a glob: drafts such as
 «exams-2026-09 - before edip.xlsm» live in the same folder.
 
+- **A new version of a stored period** is loaded by raising its revision in
+  `WORKBOOKS` (the third value; column `exams_periods.seed_revision`). The
+  seed then deletes and reloads the period in one transaction — but only while
+  it is ΑΝΟΙΧΤΗ and untouched (no `exams_changes` row, every entry
+  `updated_by = 'seed'`); otherwise it keeps the database's copy and logs
+  «κρατήθηκε». 2027-01 is at revision 2 (2026-12-11).
 - **The workbook must have been saved by Excel.** pandas reads the cached
   values of formulas; a file written by openpyxl has none, and the ΤΕΙ
   `VLOOKUP`s read as empty. openpyxl reads the formulas only to tell which ΤΕΙ
@@ -60,7 +66,8 @@ it; older sessions stay in their files). Never a glob: drafts such as
 `conflicts(frame, course_types)` is pure: same instructor at the same slot,
 an invigilator in two places, same εξάμηνο on the same day (unless electives
 of disjoint κατευθύνσεις), same εξάμηνο on consecutive days (a softer
-warning — Ιανουάριος 2026 had 14 and 2027-01 keeps exactly those), weekends.
+warning — Ιανουάριος 2026 had 14; 2027-01 rev. 2 has 9, plus one accepted
+same-day pair, ΓΕΩ013/ΓΕΩ015), weekends.
 Course types come from `files/exams/input/all_courses.json`, since the
 περιγράμματα do not say which κατεύθυνση; a code it lacks counts as
 compulsory.

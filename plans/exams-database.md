@@ -259,3 +259,19 @@ on page 8).
 
 **Waiting for** the discussion with colleagues; then either edit the xlsm
 (page 3) or build step 3 and edit in the database — see OPENISSUES.md.
+
+## Session 2026-12-11
+
+Version 2 of Ιανουάριος 2027, from the rules in
+`files/exams/input/restraints_2027-01.md`, by
+`files/exams/input/_schedule_2027_01.py` (CP-SAT; `uv run --with ortools`).
+It starts from v1 and minimises moves: 20 of 85 exams moved (the ΤΕΙ rows with
+their own dates are scheduled too). Report of every move:
+`files/exams/drafts for january/exams-2027-01 v2.md`; v1 kept beside it.
+
+- Stricter than the file: electives sharing a κατεύθυνση never share a slot
+  across semesters either; same εξάμηνο never on one day — except
+  Αποστολάκη's ΓΕΩ013/ΓΕΩ015, which the restraints require on one day.
+- v2 was recalculated in Excel (COM) and copied over `exams-2027-01.xlsm`, so
+  page 3 shows it. The database follows through `seed.WORKBOOKS` revision 2:
+  an open, untouched period with a lower revision is reloaded at start.
